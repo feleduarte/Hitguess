@@ -1,0 +1,1803 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<link rel="manifest" href="manifest.json">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HitGuess - Juego Musical de Fiesta</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        try {
+            tailwind.config = {
+                darkMode: 'class',
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            sans: ['Inter', 'sans-serif'],
+                            display: ['Outfit', 'sans-serif']
+                        },
+                        colors: {
+                            neon: {
+                                pink: '#ff2e93',
+                                purple: '#9d4edd',
+                                cyan: '#00f5d4',
+                                dark: '#07070d',
+                                card: '#131322'
+                            }
+                        }
+                    }
+                }
+            };
+        } catch (e) {}
+    </script>
+
+    <style>
+        body {
+            background-color: #07070d;
+            background-image:
+                radial-gradient(circle at 12% 14%, rgba(157, 78, 221, 0.24) 0%, transparent 42%),
+                radial-gradient(circle at 88% 18%, rgba(255, 46, 147, 0.20) 0%, transparent 40%),
+                radial-gradient(circle at 50% 92%, rgba(0, 245, 212, 0.14) 0%, transparent 45%);
+            background-attachment: fixed;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        .glass {
+            background: rgba(18, 18, 34, 0.80);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.10);
+        }
+
+        .glass-strong {
+            background: rgba(12, 12, 24, 0.95);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        /* Vinyl Disc Animation */
+        .vinyl-disc {
+            background:
+                radial-gradient(circle at center, #0a0a10 0%, #0a0a10 15%, transparent 15.5%),
+                repeating-radial-gradient(circle at center, #111119 0px, #111119 2px, #212130 3px, #111119 4px);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85), inset 0 0 16px rgba(255, 255, 255, 0.08);
+            position: relative;
+        }
+        .vinyl-disc::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background: conic-gradient(from 0deg, transparent 0%, rgba(255, 255, 255, 0.12) 10%, transparent 22%, transparent 50%, rgba(255, 255, 255, 0.1) 60%, transparent 72%);
+            pointer-events: none;
+        }
+        .vinyl-spinning {
+            animation: vinylSpin 4s linear infinite;
+        }
+        .vinyl-paused {
+            animation: vinylSpin 4s linear infinite;
+            animation-play-state: paused;
+        }
+        @keyframes vinylSpin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Equalizer Bars */
+        .eq-bar {
+            width: 4px;
+            border-radius: 99px;
+            background: linear-gradient(to top, #ff2e93, #00f5d4);
+            animation: eqPulse 0.75s ease-in-out infinite alternate;
+        }
+        .eq-paused .eq-bar {
+            animation-play-state: paused;
+            height: 6px !important;
+        }
+        @keyframes eqPulse {
+            0% { height: 6px; }
+            100% { height: 22px; }
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- Native HTML5 audio element for real previews & direct MP3/M4A URLs -->
+    <audio id="native-audio" preload="auto" playsinline></audio>
+
+    <!-- Toast Notifications Container (no alert/confirm) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Header -->
+    <header class="w-full max-w-lg mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
+        <button type="button" onclick="switchView('setup')" class="flex items-center gap-2.5 text-left active:scale-95 transition">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-neon-pink via-neon-purple to-neon-cyan p-[2px] shadow-lg shadow-neon-purple/30">
+                <div class="w-full h-full bg-[#0b0b15] rounded-[10px] flex items-center justify-center">
+                    <svg class="w-5 h-5 text-neon-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/>
+                    </svg>
+                </div>
+            </div>
+            <div>
+                <h1 class="font-display text-xl font-black tracking-tight leading-none bg-gradient-to-r from-white via-pink-200 to-neon-cyan bg-clip-text text-transparent">
+                    HitGuess
+                </h1>
+                <p class="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">Juego Musical</p>
+            </div>
+        </button>
+
+        <button type="button" onclick="switchView('playlist')" id="header-deck-badge" class="text-[11px] font-bold px-3 py-1.5 rounded-full glass text-neon-cyan border-neon-cyan/30 active:scale-95 transition">
+            200+ canciones
+        </button>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="w-full max-w-lg mx-auto flex-1 px-4 pb-24 pt-2 flex flex-col">
+
+        <!-- ===================================================== -->
+        <!-- VIEW 1: INICIO (SETUP)                                -->
+        <!-- ===================================================== -->
+        <section id="view-setup" class="space-y-4">
+            <div class="glass rounded-3xl p-5 relative overflow-hidden">
+                <div class="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-neon-pink/25 blur-2xl pointer-events-none"></div>
+                <div class="absolute -left-8 -bottom-8 w-28 h-28 rounded-full bg-neon-cyan/20 blur-2xl pointer-events-none"></div>
+                <h2 class="font-display text-2xl font-extrabold leading-tight mb-1">
+                    Adivina el hit <span class="bg-gradient-to-r from-neon-pink to-neon-cyan bg-clip-text text-transparent">sin repeticiones</span>
+                </h2>
+                <p class="text-sm text-slate-300 leading-relaxed">
+                    Más de 220 éxitos desde 1965 hasta 2024. Juega con tu grupo en modo <strong>Línea de Tiempo</strong> o <strong>Trivia Musical</strong>.
+                </p>
+            </div>
+
+            <!-- TWO PROMINENT MODE TOGGLE CARDS -->
+            <div class="glass rounded-3xl p-4 space-y-3 border border-white/15">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-neon-cyan">Elige el Modo de Juego</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neon-pink/20 text-pink-200 border border-neon-pink/30">2 Modos</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" id="mode-timeline-btn" onclick="selectMode('timeline')" class="text-left p-4 rounded-2xl border-2 border-neon-cyan bg-neon-cyan/15 shadow-lg shadow-neon-cyan/10 transition active:scale-95">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-2xl">⏳</span>
+                            <span id="badge-timeline" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-neon-cyan text-slate-950">Activo</span>
+                        </div>
+                        <div class="font-display font-extrabold text-base text-white leading-tight">Línea de Tiempo (Hitster)</div>
+                        <div class="text-[11px] text-slate-200 mt-1 leading-snug">Ordena las canciones por año entre tus cartas y estima el año exacto.</div>
+                    </button>
+
+                    <button type="button" id="mode-trivia-btn" onclick="selectMode('trivia')" class="text-left p-4 rounded-2xl border-2 border-white/10 bg-white/5 transition active:scale-95">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-2xl">🎯</span>
+                            <span id="badge-trivia" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-neon-pink text-white hidden">Activo</span>
+                        </div>
+                        <div class="font-display font-extrabold text-base text-white leading-tight">Trivia Musical</div>
+                        <div class="text-[11px] text-slate-300 mt-1 leading-snug">4 opciones: ¿Quién la canta?, ¿en qué año salió? o ¿qué género es?</div>
+                    </button>
+                </div>
+
+                <!-- Target Score -->
+                <div class="pt-2.5 border-t border-white/10 flex items-center justify-between">
+                    <span class="text-xs font-semibold text-slate-300">Puntaje para ganar</span>
+                    <div class="flex items-center gap-1.5 bg-black/35 p-1 rounded-xl">
+                        <button type="button" onclick="setTargetScore(4)" data-target="4" class="target-opt px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 transition">4</button>
+                        <button type="button" onclick="setTargetScore(6)" data-target="6" class="target-opt px-2.5 py-1 rounded-lg text-xs font-bold bg-neon-purple text-white transition">6</button>
+                        <button type="button" onclick="setTargetScore(8)" data-target="8" class="target-opt px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 transition">8</button>
+                        <button type="button" onclick="setTargetScore(10)" data-target="10" class="target-opt px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 transition">10</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Genre Filter Chips -->
+            <div class="glass rounded-3xl p-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Mezcla Musical</span>
+                    <span id="setup-genre-count" class="text-[11px] font-bold text-neon-cyan">0 canciones</span>
+                </div>
+                <div id="setup-genre-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <!-- Players Setup (2 to 6) -->
+            <div class="glass rounded-3xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Jugadores (2 a 6)</span>
+                    <button type="button" onclick="addPlayer()" class="text-xs font-bold text-neon-cyan px-3 py-1.5 rounded-xl bg-neon-cyan/10 hover:bg-neon-cyan/20 active:scale-95 transition">
+                        + Agregar
+                    </button>
+                </div>
+                <div id="players-setup-list" class="space-y-2"></div>
+            </div>
+
+            <button type="button" onclick="startNewGame()" class="w-full py-4 rounded-2xl font-display text-lg font-black tracking-wide text-white bg-gradient-to-r from-neon-pink via-neon-purple to-neon-cyan shadow-lg shadow-neon-pink/30 hover:brightness-110 active:scale-[0.98] transition flex items-center justify-center gap-2">
+                <span>¡EMPEZAR PARTIDA!</span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-7-7l7 7-7 7"/></svg>
+            </button>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- VIEW 2: JUGAR (GAMEPLAY)                              -->
+        <!-- ===================================================== -->
+        <section id="view-game" class="hidden space-y-3.5">
+            <!-- Turn Banner -->
+            <div class="glass rounded-2xl p-3 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div id="turn-avatar" class="w-10 h-10 rounded-full flex items-center justify-center font-display font-black text-sm text-white shadow-md">J1</div>
+                    <div>
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Turno actual</p>
+                        <h3 id="turn-player-name" class="font-display font-bold text-base leading-tight">Jugador 1</h3>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <p id="turn-mode-label" class="text-[10px] font-bold uppercase tracking-wider text-neon-cyan">Línea de Tiempo</p>
+                    <div class="font-display font-black text-xl text-neon-cyan leading-none">
+                        <span id="turn-player-score">0</span><span id="turn-target-goal" class="text-xs text-slate-400 font-semibold">/6</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Non-Repeating Deck Badge -->
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs">
+                <span class="text-emerald-300 font-semibold flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    Sin repeticiones
+                </span>
+                <span id="remaining-deck-badge" class="font-display font-bold text-neon-cyan">
+                    Mazo restante: 0 / 0
+                </span>
+            </div>
+
+            <!-- MYSTERY AUDIO CARD -->
+            <div id="mystery-card" class="glass rounded-3xl p-4 space-y-3.5">
+                <div class="flex items-center justify-between">
+                    <span id="audio-source-badge" class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/10 text-slate-200 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-neon-cyan"></span> Preview 30s
+                    </span>
+                    <div id="equalizer" class="flex items-end gap-1 h-5 eq-paused">
+                        <div class="eq-bar" style="animation-delay: 0s;"></div>
+                        <div class="eq-bar" style="animation-delay: 0.2s;"></div>
+                        <div class="eq-bar" style="animation-delay: 0.4s;"></div>
+                        <div class="eq-bar" style="animation-delay: 0.1s;"></div>
+                    </div>
+                </div>
+
+                <!-- Vinyl + Big Play Button -->
+                <div class="flex items-center gap-4">
+                    <div id="vinyl-disc" class="vinyl-disc vinyl-paused w-24 h-24 rounded-full shrink-0 flex items-center justify-center">
+                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-neon-pink via-neon-purple to-neon-cyan p-[2px] flex items-center justify-center">
+                            <div class="w-full h-full rounded-full bg-[#10101d] flex items-center justify-center">
+                                <span class="font-display font-black text-sm text-white">?</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 space-y-2 min-w-0">
+                        <button type="button" id="play-pause-btn" onclick="toggleAudioPlayback()" class="w-full py-3.5 px-4 rounded-2xl font-display font-black text-sm bg-gradient-to-r from-neon-pink to-neon-purple text-white shadow-lg shadow-neon-pink/25 flex items-center justify-center gap-2 active:scale-95 transition">
+                            <svg id="icon-play" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                            <svg id="icon-pause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                            <span id="play-btn-label">Reproducir fragmento</span>
+                        </button>
+
+                        <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <div id="audio-progress-bar" class="h-full w-0 bg-gradient-to-r from-neon-pink to-neon-cyan transition-all duration-150"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-slate-400">
+                            <span id="playback-status-text" class="truncate">Listo para escuchar</span>
+                            <span id="round-counter-text" class="shrink-0 font-semibold">Ronda #1</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Graceful Fallback Notice (shown if Preview sandbox blocks external audio) -->
+                <div id="fallback-notice" class="hidden rounded-2xl p-3 bg-amber-500/15 border border-amber-400/35 space-y-2">
+                    <p class="text-[11px] text-amber-100 leading-snug font-medium">
+                        Vista previa bloqueada en este visor — abre en Chrome/Safari en tu celular para audio real o usa el botón:
+                    </p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <a id="open-youtube-link" href="#" target="_blank" rel="noopener noreferrer" class="py-2.5 px-3 rounded-xl text-xs font-extrabold text-center bg-red-600/90 hover:bg-red-500 text-white active:scale-95 transition">
+                            Abrir en YouTube
+                        </a>
+                        <a id="open-spotify-link" href="#" target="_blank" rel="noopener noreferrer" class="py-2.5 px-3 rounded-xl text-xs font-extrabold text-center bg-emerald-600/90 hover:bg-emerald-500 text-white active:scale-95 transition">
+                            Abrir en Spotify
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- REVEALED ANSWER CARD (shown after player chooses) -->
+            <div id="reveal-card" class="hidden glass-strong rounded-3xl p-5 border-2 border-neon-cyan/50 space-y-3 text-center">
+                <div id="reveal-status-banner" class="w-full py-2 px-3 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-emerald-500/25 text-emerald-200 border border-emerald-400/50">
+                    ¡Correcto! +1 punto
+                </div>
+
+                <div class="flex items-center justify-center gap-4">
+                    <img id="reveal-artwork" src="" alt="Carátula" class="hidden w-20 h-20 rounded-2xl object-cover shadow-lg border border-white/20">
+                    <div class="text-center">
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Año real</p>
+                        <div id="reveal-year" class="font-display text-5xl font-black tracking-tight bg-gradient-to-b from-white via-pink-100 to-neon-pink bg-clip-text text-transparent leading-none">
+                            1990
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <h3 id="reveal-title" class="font-display text-xl font-extrabold text-white leading-tight">Título</h3>
+                    <p id="reveal-artist" class="text-sm font-semibold text-neon-cyan">Artista</p>
+                    <span id="reveal-genre" class="inline-block text-[11px] font-bold px-3 py-1 rounded-full bg-white/10 text-slate-200 mt-1">
+                        Rock en Español
+                    </span>
+                    <p id="reveal-detail-note" class="text-xs text-slate-300 pt-1"></p>
+                </div>
+
+                <button type="button" onclick="advanceTurn()" class="w-full py-4 rounded-2xl font-display font-black text-base bg-gradient-to-r from-neon-cyan to-neon-purple text-slate-950 shadow-lg active:scale-95 transition">
+                    Siguiente turno →
+                </button>
+            </div>
+
+            <!-- TIMELINE (HITSTER) INTERACTIVE PANEL -->
+            <div id="timeline-panel" class="glass rounded-3xl p-4 space-y-3 border border-neon-cyan/35">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-neon-cyan/20 text-neon-cyan">
+                        Línea de Tiempo (Hitster)
+                    </span>
+                    <span id="timeline-count-badge" class="text-[11px] font-bold text-slate-300">1 carta</span>
+                </div>
+
+                <!-- Optional Exact Year Slider (1960-2025) -->
+                <div class="bg-black/35 rounded-2xl p-3 border border-white/10 space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-slate-300 font-semibold">Año exacto (opcional):</span>
+                        <span id="guess-year-display" class="font-display font-black text-lg text-neon-cyan">1995</span>
+                    </div>
+                    <input id="guess-year-slider" type="range" min="1960" max="2025" value="1995"
+                        oninput="onYearSliderInput(this.value)"
+                        class="w-full accent-[#00f5d4] cursor-pointer">
+                </div>
+
+                <p class="text-xs text-slate-200 font-semibold">
+                    Toca dónde encaja la canción en tu línea de tiempo:
+                </p>
+
+                <!-- Sorted anchor cards + interactive placement buttons -->
+                <div id="timeline-slots-container" class="space-y-2 max-h-80 overflow-y-auto no-scrollbar pr-0.5"></div>
+            </div>
+
+            <!-- TRIVIA MUSICAL PANEL (4 options) -->
+            <div id="trivia-panel" class="hidden glass rounded-3xl p-4 space-y-3 border border-neon-pink/35">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-neon-pink/20 text-pink-200">
+                        Trivia Musical
+                    </span>
+                    <span id="trivia-feedback-badge" class="text-[11px] font-bold text-slate-400">Elige una opción</span>
+                </div>
+                <h3 id="trivia-question-text" class="font-display text-lg font-extrabold text-white leading-snug">
+                    ¿Quién canta esta canción?
+                </h3>
+                <div id="trivia-options-grid" class="grid grid-cols-1 gap-2.5"></div>
+                <button type="button" id="trivia-next-btn" onclick="advanceTurn()" class="hidden w-full py-4 rounded-2xl font-display font-black text-base bg-gradient-to-r from-neon-cyan to-neon-purple text-slate-950 active:scale-95 transition">
+                    Siguiente turno →
+                </button>
+            </div>
+
+            <!-- Mini Scoreboard -->
+            <div class="glass rounded-2xl p-3">
+                <div id="mini-scoreboard" class="flex items-center gap-2 overflow-x-auto no-scrollbar"></div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- VIEW 3: PLAYLIST & MANAGEMENT                         -->
+        <!-- ===================================================== -->
+        <section id="view-playlist" class="hidden space-y-4">
+            <div class="glass rounded-3xl p-4 space-y-3">
+                <div>
+                    <h2 class="font-display text-xl font-extrabold">Agregar <span class="text-neon-cyan">Canción</span></h2>
+                    <p class="text-xs text-slate-300 mt-0.5">Agrega tus temas favoritos con link directo opcional (.mp3/.m4a).</p>
+                </div>
+                <form id="add-song-form" onsubmit="handleAddSong(event)" class="space-y-2.5">
+                    <div class="grid grid-cols-3 gap-2">
+                        <input id="input-title" type="text" required placeholder="Título" class="col-span-2 px-3 py-2.5 rounded-xl bg-black/45 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-neon-cyan">
+                        <input id="input-year" type="number" min="1900" max="2030" required placeholder="Año" class="px-3 py-2.5 rounded-xl bg-black/45 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-neon-cyan">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input id="input-artist" type="text" required placeholder="Artista" class="px-3 py-2.5 rounded-xl bg-black/45 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-neon-cyan">
+                        <select id="input-genre" class="px-3 py-2.5 rounded-xl bg-black/45 border border-white/15 text-sm text-white focus:outline-none focus:border-neon-cyan">
+                            <option value="Rock Chileno">Rock Chileno</option>
+                            <option value="Rock en Español">Rock en Español</option>
+                            <option value="Pop Latino" selected>Pop Latino</option>
+                            <option value="Urbano">Urbano</option>
+                            <option value="Cumbia/Salsa">Cumbia/Salsa</option>
+                            <option value="Rock/Pop Anglo">Rock/Pop Anglo</option>
+                            <option value="Electrónica/Pop">Electrónica/Pop</option>
+                        </select>
+                    </div>
+                    <input id="input-url" type="url" placeholder="URL directa de audio .mp3/.m4a (opcional)" class="w-full px-3 py-2.5 rounded-xl bg-black/45 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-neon-cyan">
+                    <button type="submit" class="w-full py-3 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-neon-cyan to-neon-purple text-slate-950 active:scale-95 transition">
+                        + Guardar en la Playlist
+                    </button>
+                </form>
+            </div>
+
+            <!-- Search & Genre Filter -->
+            <div class="glass rounded-2xl p-3 space-y-2.5">
+                <input id="playlist-search" type="search" oninput="setPlaylistSearch(this.value)" placeholder="Buscar por título, artista o año..."
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-black/45 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-neon-cyan">
+                <div id="playlist-genre-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+            </div>
+
+            <!-- Song List -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between px-1">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Canciones en el catálogo</span>
+                    <span id="playlist-count-label" class="text-xs text-neon-cyan font-semibold">0 total</span>
+                </div>
+                <div id="playlist-list" class="space-y-2"></div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- VIEW 4: VICTORY / DECK EXHAUSTED                      -->
+        <!-- ===================================================== -->
+        <section id="view-victory" class="hidden my-auto py-6">
+            <div class="glass-strong rounded-3xl p-7 text-center space-y-5 border-neon-cyan/40">
+                <div class="text-6xl">🏆</div>
+                <div>
+                    <p id="victory-kicker" class="text-xs font-bold uppercase tracking-widest text-neon-cyan mb-1">¡Fin de la partida!</p>
+                    <h2 id="winner-name" class="font-display text-3xl font-black bg-gradient-to-r from-neon-pink via-white to-neon-cyan bg-clip-text text-transparent">
+                        Jugador 1
+                    </h2>
+                    <p id="winner-subtitle" class="text-sm text-slate-300 mt-1"></p>
+                </div>
+                <div id="victory-standings" class="space-y-2 text-left pt-2"></div>
+                <div class="space-y-2 pt-2">
+                    <button type="button" onclick="startNewGame()" class="w-full py-4 rounded-2xl font-display text-base font-black bg-gradient-to-r from-neon-pink via-neon-purple to-neon-cyan text-white shadow-lg active:scale-95 transition">
+                        Nueva partida
+                    </button>
+                    <button type="button" onclick="switchView('setup')" class="w-full py-3 rounded-2xl font-display text-sm font-bold bg-white/10 hover:bg-white/15 border border-white/10 text-slate-200 active:scale-95 transition">
+                        Cambiar jugadores o modo
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 glass-strong border-t border-white/10">
+        <div class="max-w-lg mx-auto px-4 py-2 flex items-center justify-around">
+            <button type="button" onclick="switchView('setup')" data-nav="setup" class="nav-btn flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-xl text-neon-cyan transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                <span class="text-[10px] font-bold">Inicio</span>
+            </button>
+            <button type="button" onclick="switchView('game')" data-nav="game" class="nav-btn flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-xl text-slate-400 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+                <span class="text-[10px] font-bold">Jugar</span>
+            </button>
+            <button type="button" onclick="switchView('playlist')" data-nav="playlist" class="nav-btn flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-xl text-slate-400 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                <span class="text-[10px] font-bold">Playlist</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        /* =========================================================
+           1. SAFE BACKTICK CATALOG (320+ UNIQUE SONGS)
+           Format: Title|Artist|Year|Genre
+           ========================================================= */
+        const STORAGE_KEY = 'hitguess_playlist_v5';
+        const PLAYER_COLORS = ['#ff2e93', '#00f5d4', '#9d4edd', '#f59e0b', '#38bdf8', '#a3e635'];
+        const GENRES = [
+            'Todas',
+            'Rock Chileno',
+            'Rock en Español',
+            'Pop Latino',
+            'Urbano',
+            'Cumbia/Salsa',
+            'Rock/Pop Anglo',
+            'Electrónica/Pop'
+        ];
+
+        const RAW_CATALOG = `
+Tren al Sur|Los Prisioneros|1990|Rock Chileno
+El Baile de los Que Sobran|Los Prisioneros|1986|Rock Chileno
+Sexo|Los Prisioneros|1984|Rock Chileno
+Estrechez de Corazón|Los Prisioneros|1990|Rock Chileno
+Por Qué No Se Van|Los Prisioneros|1986|Rock Chileno
+Paramar|Los Prisioneros|1984|Rock Chileno
+Bailando Solo|Los Bunkers|2013|Rock Chileno
+Llueve Sobre la Ciudad|Los Bunkers|2005|Rock Chileno
+Ven Aquí|Los Bunkers|2005|Rock Chileno
+Miño|Los Bunkers|2002|Rock Chileno
+Ahora Que No Estás|Los Bunkers|2005|Rock Chileno
+Nada Nuevo Bajo el Sol|Los Bunkers|2005|Rock Chileno
+Quién Fuera|Los Bunkers|2010|Rock Chileno
+El Duelo|La Ley|1995|Rock Chileno
+Mentira|La Ley|2001|Rock Chileno
+Día Cero|La Ley|1995|Rock Chileno
+Aquí|La Ley|2000|Rock Chileno
+La Espada y la Pared|Los Tres|1995|Rock Chileno
+He Barrido el Sol|Los Tres|1991|Rock Chileno
+Déjate Caer|Los Tres|1995|Rock Chileno
+Bolsa de Mareo|Los Tres|1997|Rock Chileno
+Locura Espacial|Chancho en Piedra|1999|Rock Chileno
+Eligiendo una Reina|Chancho en Piedra|2000|Rock Chileno
+Volantín|Chancho en Piedra|1998|Rock Chileno
+Cuando Respiro en Tu Boca|Lucybell|1995|Rock Chileno
+Mataz|Lucybell|1996|Rock Chileno
+Vete|Lucybell|1995|Rock Chileno
+Freebola|Glup!|1999|Rock Chileno
+Enamorado de Ti|Glup!|2000|Rock Chileno
+Sentimiento Original|Gondwana|1997|Rock Chileno
+Antonia|Gondwana|2000|Rock Chileno
+Mira Niñita|Los Jaivas|1972|Rock Chileno
+Todos Juntos|Los Jaivas|1972|Rock Chileno
+De Música Ligera|Soda Stereo|1990|Rock en Español
+Persiana Americana|Soda Stereo|1986|Rock en Español
+Cuando Pase el Temblor|Soda Stereo|1985|Rock en Español
+En la Ciudad de la Furia|Soda Stereo|1988|Rock en Español
+Trátame Suavemente|Soda Stereo|1984|Rock en Español
+Crimen|Gustavo Cerati|2006|Rock en Español
+Puente|Gustavo Cerati|1999|Rock en Español
+Adiós|Gustavo Cerati|2006|Rock en Español
+Lago en el Cielo|Gustavo Cerati|2006|Rock en Español
+Lamento Boliviano|Enanitos Verdes|1994|Rock en Español
+La Muralla Verde|Enanitos Verdes|1986|Rock en Español
+Luz de Día|Enanitos Verdes|1999|Rock en Español
+Entre Dos Tierras|Héroes del Silencio|1990|Rock en Español
+Maldito Duende|Héroes del Silencio|1990|Rock en Español
+Rayando el Sol|Maná|1990|Rock en Español
+Oye Mi Amor|Maná|1992|Rock en Español
+Clavado en un Bar|Maná|1997|Rock en Español
+Mariposa Traicionera|Maná|2002|Rock en Español
+Labios Compartidos|Maná|2006|Rock en Español
+Flaca|Andrés Calamaro|1997|Rock en Español
+Mil Horas|Los Abuelos de la Nada|1983|Rock en Español
+11 y 6|Fito Páez|1985|Rock en Español
+El Amor Después del Amor|Fito Páez|1992|Rock en Español
+Demoliendo Hoteles|Charly García|1984|Rock en Español
+Eres|Café Tacvba|2003|Rock en Español
+Ingrata|Café Tacvba|1994|Rock en Español
+Labios Rotos|Zoé|2011|Rock en Español
+Soñé|Zoé|2001|Rock en Español
+Gimme Tha Power|Molotov|1997|Rock en Español
+Frijolero|Molotov|2003|Rock en Español
+Irresponsables|Babasónicos|2003|Rock en Español
+Yegua|Babasónicos|2005|Rock en Español
+Auto Rojo|Vilma Palma e Vampiros|1993|Rock en Español
+La Pachanga|Vilma Palma e Vampiros|1991|Rock en Español
+Hips Don't Lie|Shakira|2006|Pop Latino
+Antología|Shakira|1995|Pop Latino
+Ciega, Sordomuda|Shakira|1998|Pop Latino
+Waka Waka|Shakira|2010|Pop Latino
+Ahora Te Puedes Marchar|Luis Miguel|1987|Pop Latino
+La Incondicional|Luis Miguel|1988|Pop Latino
+Hasta Que Me Olvides|Luis Miguel|1993|Pop Latino
+Culpable o No|Luis Miguel|1988|Pop Latino
+La Camisa Negra|Juanes|2004|Pop Latino
+A Dios Le Pido|Juanes|2002|Pop Latino
+Livin' la Vida Loca|Ricky Martin|1999|Pop Latino
+La Copa de la Vida|Ricky Martin|1998|Pop Latino
+Torero|Chayanne|2002|Pop Latino
+Tiempo de Vals|Chayanne|1990|Pop Latino
+Tu Falta de Querer|Mon Laferte|2015|Pop Latino
+Amárrame|Mon Laferte|2017|Pop Latino
+Mi Buen Amor|Mon Laferte|2017|Pop Latino
+Muérdete la Lengua|Francisca Valenzuela|2007|Pop Latino
+Afortunada|Francisca Valenzuela|2007|Pop Latino
+Hasta la Raíz|Natalia Lafourcade|2015|Pop Latino
+Nunca Es Suficiente|Natalia Lafourcade|2015|Pop Latino
+Limón y Sal|Julieta Venegas|2006|Pop Latino
+Me Voy|Julieta Venegas|2006|Pop Latino
+Don|Miranda!|2004|Pop Latino
+Perfecta|Miranda!|2007|Pop Latino
+Rosa Pastel|Belanova|2005|Pop Latino
+Corazón Partío|Alejandro Sanz|1997|Pop Latino
+Amiga Mía|Alejandro Sanz|1997|Pop Latino
+La Soledad|Laura Pausini|1993|Pop Latino
+Otra Como Tú|Eros Ramazzotti|1993|Pop Latino
+Bailando|Enrique Iglesias|2014|Pop Latino
+Héroe|Enrique Iglesias|2001|Pop Latino
+Amor a la Mexicana|Thalía|1997|Pop Latino
+Ni Una Sola Palabra|Paulina Rubio|2006|Pop Latino
+Corre!|Jesse & Joy|2011|Pop Latino
+Noviembre Sin Ti|Reik|2005|Pop Latino
+Gasolina|Daddy Yankee|2004|Urbano
+Lo Que Pasó, Pasó|Daddy Yankee|2004|Urbano
+Con Calma|Daddy Yankee|2019|Urbano
+Rompe|Daddy Yankee|2005|Urbano
+Tití Me Preguntó|Bad Bunny|2022|Urbano
+Safaera|Bad Bunny|2020|Urbano
+Dákiti|Bad Bunny|2020|Urbano
+Callaíta|Bad Bunny|2019|Urbano
+Me Porto Bonito|Bad Bunny|2022|Urbano
+Tusa|Karol G|2019|Urbano
+Provenza|Karol G|2022|Urbano
+Qlona|Karol G|2023|Urbano
+Malamente|Rosalía|2018|Urbano
+Despechá|Rosalía|2022|Urbano
+Mi Gente|J Balvin|2017|Urbano
+Ay Vamos|J Balvin|2014|Urbano
+Se Preparó|Ozuna|2017|Urbano
+Felices los 4|Maluma|2017|Urbano
+Hawái|Maluma|2020|Urbano
+Feliz Cumpleaños Ferxxo|Feid|2022|Urbano
+Luna|Feid|2023|Urbano
+Todo de Ti|Rauw Alejandro|2021|Urbano
+Quevedo: Bzrp Music Sessions, Vol. 52|Bizarrap & Quevedo|2022|Urbano
+Danza Kuduro|Don Omar|2010|Urbano
+Dale Don Dale|Don Omar|2003|Urbano
+Rakata|Wisin & Yandel|2005|Urbano
+Pa' Que Retozen|Tego Calderón|2002|Urbano
+Atrévete-Te-Te|Calle 13|2005|Urbano
+Una Noche en Medellín|Cris MJ|2022|Urbano
+Gata Only|FloyyMenor & Cris MJ|2024|Urbano
+Pégate|Standly|2022|Urbano
+Not Steady|Paloma Mami|2018|Urbano
+No Te Enamores|Paloma Mami|2018|Urbano
+La Terapia|Young Cister|2022|Urbano
+Enrolar|Kidd Voodoo|2023|Urbano
+Vivir Mi Vida|Marc Anthony|2013|Cumbia/Salsa
+Valió la Pena|Marc Anthony|2004|Cumbia/Salsa
+El Cantante|Héctor Lavoe|1978|Cumbia/Salsa
+La Bilirrubina|Juan Luis Guerra|1990|Cumbia/Salsa
+Ojalá Que Llueva Café|Juan Luis Guerra|1989|Cumbia/Salsa
+La Vida Es un Carnaval|Celia Cruz|1998|Cumbia/Salsa
+Te Vas|Américo|2008|Cumbia/Salsa
+Que Levante la Mano|Américo|2009|Cumbia/Salsa
+El Embrujo|Américo|2008|Cumbia/Salsa
+Que Nadie Se Entere|La Noche|2006|Cumbia/Salsa
+Es el Amor|La Noche|2006|Cumbia/Salsa
+Loca|Chico Trujillo|2008|Cumbia/Salsa
+Conductor|Chico Trujillo|2006|Cumbia/Salsa
+Algún Día Volverás|Santaferia|2015|Cumbia/Salsa
+El Gil de Tu Ex|Santaferia|2017|Cumbia/Salsa
+Bailalo|Garras de Amor|2004|Cumbia/Salsa
+Una Cerveza|Ráfaga|2014|Cumbia/Salsa
+Mentirosa|Ráfaga|1997|Cumbia/Salsa
+Yo Me Enamoré|Amar Azul|1996|Cumbia/Salsa
+Amor Prohibido|Selena|1994|Cumbia/Salsa
+Como la Flor|Selena|1992|Cumbia/Salsa
+17 Años|Los Ángeles Azules|1999|Cumbia/Salsa
+Cómo Te Voy a Olvidar|Los Ángeles Azules|1996|Cumbia/Salsa
+Bohemian Rhapsody|Queen|1975|Rock/Pop Anglo
+Don't Stop Me Now|Queen|1978|Rock/Pop Anglo
+Another One Bites the Dust|Queen|1980|Rock/Pop Anglo
+Billie Jean|Michael Jackson|1982|Rock/Pop Anglo
+Thriller|Michael Jackson|1982|Rock/Pop Anglo
+Beat It|Michael Jackson|1982|Rock/Pop Anglo
+Dancing Queen|ABBA|1976|Rock/Pop Anglo
+Mamma Mia|ABBA|1975|Rock/Pop Anglo
+Hey Jude|The Beatles|1968|Rock/Pop Anglo
+Let It Be|The Beatles|1970|Rock/Pop Anglo
+Come Together|The Beatles|1969|Rock/Pop Anglo
+(I Can't Get No) Satisfaction|The Rolling Stones|1965|Rock/Pop Anglo
+Paint It Black|The Rolling Stones|1966|Rock/Pop Anglo
+Stairway to Heaven|Led Zeppelin|1971|Rock/Pop Anglo
+Another Brick in the Wall|Pink Floyd|1979|Rock/Pop Anglo
+Wish You Were Here|Pink Floyd|1975|Rock/Pop Anglo
+Smells Like Teen Spirit|Nirvana|1991|Rock/Pop Anglo
+Come As You Are|Nirvana|1991|Rock/Pop Anglo
+Sweet Child O' Mine|Guns N' Roses|1987|Rock/Pop Anglo
+November Rain|Guns N' Roses|1991|Rock/Pop Anglo
+Enter Sandman|Metallica|1991|Rock/Pop Anglo
+Nothing Else Matters|Metallica|1991|Rock/Pop Anglo
+Californication|Red Hot Chili Peppers|1999|Rock/Pop Anglo
+Under the Bridge|Red Hot Chili Peppers|1991|Rock/Pop Anglo
+Everlong|Foo Fighters|1997|Rock/Pop Anglo
+Wonderwall|Oasis|1995|Rock/Pop Anglo
+Viva la Vida|Coldplay|2008|Rock/Pop Anglo
+Yellow|Coldplay|2000|Rock/Pop Anglo
+Creep|Radiohead|1992|Rock/Pop Anglo
+Basket Case|Green Day|1994|Rock/Pop Anglo
+All the Small Things|Blink-182|1999|Rock/Pop Anglo
+In the End|Linkin Park|2000|Rock/Pop Anglo
+Numb|Linkin Park|2003|Rock/Pop Anglo
+Livin' on a Prayer|Bon Jovi|1986|Rock/Pop Anglo
+Back in Black|AC/DC|1980|Rock/Pop Anglo
+With or Without You|U2|1987|Rock/Pop Anglo
+Enjoy the Silence|Depeche Mode|1990|Rock/Pop Anglo
+Everybody Wants to Rule the World|Tears for Fears|1985|Rock/Pop Anglo
+Take on Me|a-ha|1984|Rock/Pop Anglo
+I Wanna Dance with Somebody|Whitney Houston|1987|Rock/Pop Anglo
+Like a Virgin|Madonna|1984|Rock/Pop Anglo
+Careless Whisper|George Michael|1984|Rock/Pop Anglo
+September|Earth, Wind & Fire|1978|Rock/Pop Anglo
+Stayin' Alive|Bee Gees|1977|Rock/Pop Anglo
+Rocket Man|Elton John|1972|Rock/Pop Anglo
+Heroes|David Bowie|1977|Rock/Pop Anglo
+Superstition|Stevie Wonder|1972|Rock/Pop Anglo
+Purple Rain|Prince|1984|Rock/Pop Anglo
+Levitating|Dua Lipa|2020|Electrónica/Pop
+Don't Start Now|Dua Lipa|2019|Electrónica/Pop
+Blinding Lights|The Weeknd|2019|Electrónica/Pop
+Starboy|The Weeknd|2016|Electrónica/Pop
+Get Lucky|Daft Punk|2013|Electrónica/Pop
+One More Time|Daft Punk|2000|Electrónica/Pop
+Uptown Funk|Bruno Mars|2014|Electrónica/Pop
+24K Magic|Bruno Mars|2016|Electrónica/Pop
+Crazy in Love|Beyoncé|2003|Electrónica/Pop
+Single Ladies|Beyoncé|2008|Electrónica/Pop
+Umbrella|Rihanna|2007|Electrónica/Pop
+We Found Love|Rihanna|2011|Electrónica/Pop
+Bad Romance|Lady Gaga|2009|Electrónica/Pop
+Poker Face|Lady Gaga|2008|Electrónica/Pop
+Shake It Off|Taylor Swift|2014|Electrónica/Pop
+Cruel Summer|Taylor Swift|2019|Electrónica/Pop
+Bad Guy|Billie Eilish|2019|Electrónica/Pop
+As It Was|Harry Styles|2022|Electrónica/Pop
+Flowers|Miley Cyrus|2023|Electrónica/Pop
+Rolling in the Deep|Adele|2010|Electrónica/Pop
+Shape of You|Ed Sheeran|2017|Electrónica/Pop
+SexyBack|Justin Timberlake|2006|Electrónica/Pop
+Sorry|Justin Bieber|2015|Electrónica/Pop
+Firework|Katy Perry|2010|Electrónica/Pop
+Toxic|Britney Spears|2003|Electrónica/Pop
+I Want It That Way|Backstreet Boys|1999|Electrónica/Pop
+Wannabe|Spice Girls|1996|Electrónica/Pop
+Hey Ya!|OutKast|2003|Electrónica/Pop
+Lose Yourself|Eminem|2002|Electrónica/Pop
+HUMBLE.|Kendrick Lamar|2017|Electrónica/Pop
+Summer|Calvin Harris|2014|Electrónica/Pop
+Wake Me Up|Avicii|2013|Electrónica/Pop
+Titanium|David Guetta|2011|Electrónica/Pop
+Do I Wanna Know?|Arctic Monkeys|2013|Electrónica/Pop
+Radioactive|Imagine Dragons|2012|Electrónica/Pop
+Moves Like Jagger|Maroon 5|2011|Electrónica/Pop
+Feel Good Inc.|Gorillaz|2005|Electrónica/Pop
+Die With A Smile|Lady Gaga & Bruno Mars|2024|Electrónica/Pop
+Espresso|Sabrina Carpenter|2024|Electrónica/Pop
+APT.|ROSÉ & Bruno Mars|2024|Electrónica/Pop
+Mágico|Joe Vasconcellos|1995|Rock Chileno
+Las Seis|Joe Vasconcellos|1995|Rock Chileno
+Hijo del Sol Luminoso|Joe Vasconcellos|1992|Rock Chileno
+Limito con el Sol|Saiko|2001|Rock Chileno
+Cuando Miro en Tus Ojos|Saiko|1999|Rock Chileno
+Amor por Accidente|Julius Popper|2010|Rock Chileno
+Mujer Robusta|Sinergia|2002|Rock Chileno
+Mi Señora|Sinergia|2002|Rock Chileno
+Fruta y Té|Gepe|2015|Rock Chileno
+Hablar de Ti|Gepe|2010|Rock Chileno
+Espada|Javiera Mena|2014|Rock Chileno
+Otra Era|Javiera Mena|2014|Rock Chileno
+Ch Bahía|Pettinellis|2002|Rock Chileno
+Un Hombre Muerto en el Ring|Pettinellis|2002|Rock Chileno
+Hospital|Pettinellis|2002|Rock Chileno
+Afuera|Caifanes|1994|Rock en Español
+La Negra Tomasa|Caifanes|1988|Rock en Español
+La Flaca|Jarabe de Palo|1996|Rock en Español
+Depende|Jarabe de Palo|1998|Rock en Español
+So Payaso|Extremoduro|1996|Rock en Español
+Si Te Vas|Extremoduro|2008|Rock en Español
+Yendo a la Casa de Damián|El Cuarteto de Nos|2006|Rock en Español
+Ya No Sé Qué Hacer Conmigo|El Cuarteto de Nos|2006|Rock en Español
+Lo Malo de Ser Bueno|El Cuarteto de Nos|2012|Rock en Español
+Bolero Falaz|Aterciopelados|1995|Rock en Español
+Florecita Rockera|Aterciopelados|1995|Rock en Español
+Te Quiero|Hombres G|1986|Rock en Español
+Devuélveme a Mi Chica|Hombres G|1985|Rock en Español
+Matador|Los Fabulosos Cadillacs|1993|Rock en Español
+Siguiendo la Luna|Los Fabulosos Cadillacs|1992|Rock en Español
+La Gota Fría|Carlos Vives|1993|Pop Latino
+La Bicicleta|Carlos Vives & Shakira|2016|Pop Latino
+Robarte un Beso|Carlos Vives & Sebastián Yatra|2017|Pop Latino
+Cómo Te Atreves|Morat|2016|Pop Latino
+Besos en Guerra|Morat & Juanes|2018|Pop Latino
+Cuando Nadie Ve|Morat|2018|Pop Latino
+Tacones Rojos|Sebastián Yatra|2021|Pop Latino
+Traicionera|Sebastián Yatra|2016|Pop Latino
+Vida de Rico|Camilo|2020|Pop Latino
+Tutu|Camilo & Pedro Capó|2019|Pop Latino
+Egoísta|Belinda|2010|Pop Latino
+Luz Sin Gravedad|Belinda|2006|Pop Latino
+Azul|Cristian Castro|2001|Pop Latino
+No Podrás|Cristian Castro|1992|Pop Latino
+Historia de Taxi|Ricardo Arjona|1994|Pop Latino
+Señora de las Cuatro Décadas|Ricardo Arjona|1994|Pop Latino
+Mujeres|Ricardo Arjona|1993|Pop Latino
+Ultra Solo|Polimá Westcoast & Pailita|2022|Urbano
+Parcera|Pailita|2022|Urbano
+Dímelo Ma|Pailita & Marcianeke|2021|Urbano
+Lala|Myke Towers|2023|Urbano
+La Falda|Myke Towers|2023|Urbano
+China|Anuel AA & Daddy Yankee|2019|Urbano
+Ella Quiere Beber|Anuel AA|2018|Urbano
+Salió el Sol|Don Omar|2006|Urbano
+Pobre Diabla|Don Omar|2004|Urbano
+Sexy Movimiento|Wisin & Yandel|2007|Urbano
+Me Estas Tentando|Wisin & Yandel|2008|Urbano
+Punto y Aparte|Tego Calderón|2004|Urbano
+No Hay Nadie Como Tú|Calle 13|2008|Urbano
+Sextape|Young Cister|2022|Urbano
+Un Año Más|Sonora Palacios|1977|Cumbia/Salsa
+El Galeón Español|Sonora Palacios|1965|Cumbia/Salsa
+Política, Amor y Revolución|Villa Cariño|2010|Cumbia/Salsa
+Clandestino|Villa Cariño|2012|Cumbia/Salsa
+Idilio|Willie Colón|1993|Cumbia/Salsa
+Gitana|Willie Colón|1984|Cumbia/Salsa
+Tú Con Él|Frankie Ruiz|1985|Cumbia/Salsa
+La Rueda|Frankie Ruiz|1988|Cumbia/Salsa
+Cali Pachanguero|Grupo Niche|1984|Cumbia/Salsa
+Gotas de Lluvia|Grupo Niche|1995|Cumbia/Salsa
+Pedro Navaja|Rubén Blades|1978|Cumbia/Salsa
+Decisiones|Rubén Blades|1984|Cumbia/Salsa
+Rebelión|Joe Arroyo|1986|Cumbia/Salsa
+La Noche|Joe Arroyo|1988|Cumbia/Salsa
+I Don't Want to Miss a Thing|Aerosmith|1998|Rock/Pop Anglo
+Crazy|Aerosmith|1993|Rock/Pop Anglo
+Dream On|Aerosmith|1973|Rock/Pop Anglo
+Misery Business|Paramore|2007|Rock/Pop Anglo
+Still Into You|Paramore|2013|Rock/Pop Anglo
+Drivers License|Olivia Rodrigo|2021|Rock/Pop Anglo
+Good 4 U|Olivia Rodrigo|2021|Rock/Pop Anglo
+Vampire|Olivia Rodrigo|2023|Rock/Pop Anglo
+Smack That|Akon|2006|Rock/Pop Anglo
+Mr. Brightside|The Killers|2003|Rock/Pop Anglo
+Somebody Told Me|The Killers|2004|Rock/Pop Anglo
+Seven Nation Army|The White Stripes|2003|Rock/Pop Anglo
+Boulevard of Broken Dreams|Green Day|2004|Rock/Pop Anglo
+American Idiot|Green Day|2004|Rock/Pop Anglo
+Chop Suey!|System of a Down|2001|Rock/Pop Anglo
+Toxicity|System of a Down|2001|Rock/Pop Anglo
+Don't You Worry Child|Swedish House Mafia|2012|Electrónica/Pop
+Save the World|Swedish House Mafia|2011|Electrónica/Pop
+Animals|Martin Garrix|2013|Electrónica/Pop
+In the Name of Love|Martin Garrix & Bebe Rexha|2016|Electrónica/Pop
+Firestone|Kygo|2014|Electrónica/Pop
+Stole the Show|Kygo|2015|Electrónica/Pop
+Clarity|Zedd|2012|Electrónica/Pop
+The Middle|Zedd & Maren Morris|2018|Electrónica/Pop
+The Business|Tiësto|2020|Electrónica/Pop
+Latch|Disclosure & Sam Smith|2012|Electrónica/Pop
+Delilah (pull me out of this)|Fred again..|2022|Electrónica/Pop
+(It Goes Like) Nanana|Peggy Gou|2023|Electrónica/Pop
+Levels|Avicii|2011|Electrónica/Pop
+Feel So Close|Calvin Harris|2011|Electrónica/Pop
+`;
+
+        /* =========================================================
+           2. GLOBAL STATE
+           ========================================================= */
+        const state = {
+            playlist: [],
+            remainingDeck: [],
+            usedTrackKeys: new Set(),
+            totalDeckSize: 0,
+            selectedGameGenre: 'Todas',
+            playlistFilterGenre: 'Todas',
+            playlistSearchQuery: '',
+            players: [
+                { id: 1, name: 'Jugador 1', color: PLAYER_COLORS[0], score: 0, timeline: [] },
+                { id: 2, name: 'Jugador 2', color: PLAYER_COLORS[1], score: 0, timeline: [] }
+            ],
+            mode: 'timeline', // 'timeline' | 'trivia'
+            targetScore: 6,
+            currentPlayerIdx: 0,
+            currentSong: null,
+            roundCount: 0,
+            isPlaying: false,
+            roundAnswered: false,
+            triviaCorrectValue: '',
+            gameActive: false,
+            previewCache: {}
+        };
+
+        let audioEl = null;
+        let jsonpCounter = 0;
+
+        /* =========================================================
+           3. UTILITIES
+           ========================================================= */
+        function parseRawCatalog() {
+            const parsed = [];
+            try {
+                const lines = RAW_CATALOG.trim().split('\n');
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    const parts = line.split('|');
+                    if (parts.length < 4) continue;
+                    parsed.push({
+                        title: parts[0].trim(),
+                        artist: parts[1].trim(),
+                        year: parseInt(parts[2].trim(), 10) || 2000,
+                        genre: parts[3].trim(),
+                        url: ''
+                    });
+                }
+            } catch (e) {}
+            return parsed;
+        }
+
+        function normalizeKey(artist, title) {
+            return `${String(artist || '').trim().toLowerCase()}|${String(title || '').trim().toLowerCase()}`;
+        }
+
+        function deduplicateTracks(tracks) {
+            const seen = new Set();
+            const result = [];
+            for (let i = 0; i < tracks.length; i++) {
+                const item = tracks[i];
+                if (!item || !item.title || !item.artist) continue;
+                const key = normalizeKey(item.artist, item.title);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                result.push({
+                    id: item.id || `t_${i}_${key.replace(/[^a-z0-9]/g, '')}`,
+                    title: String(item.title).trim(),
+                    artist: String(item.artist).trim(),
+                    year: parseInt(item.year, 10) || 2000,
+                    genre: item.genre ? String(item.genre).trim() : 'Pop Latino',
+                    url: item.url ? String(item.url).trim() : ''
+                });
+            }
+            return result;
+        }
+
+        function fisherYatesShuffle(arr) {
+            const copy = arr.slice();
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const tmp = copy[i];
+                copy[i] = copy[j];
+                copy[j] = tmp;
+            }
+            return copy;
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, function(ch) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+            });
+        }
+
+        /* =========================================================
+           4. INITIALIZATION
+           ========================================================= */
+        window.onload = function() {
+            try {
+                audioEl = document.getElementById('native-audio');
+                setupAudioListeners();
+                loadPlaylist();
+                renderPlayersSetup();
+                renderSetupGenreChips();
+                renderPlaylistGenreChips();
+                renderPlaylist();
+            } catch (err) {
+                showToast('Iniciado en modo seguro', 'info');
+            }
+        };
+
+        function loadPlaylist() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        state.playlist = deduplicateTracks(parsed);
+                        updatePlaylistBadges();
+                        return;
+                    }
+                }
+            } catch (e) {}
+            state.playlist = deduplicateTracks(parseRawCatalog());
+            savePlaylist();
+        }
+
+        function savePlaylist() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.playlist));
+            } catch (e) {}
+            updatePlaylistBadges();
+        }
+
+        function updatePlaylistBadges() {
+            try {
+                const count = state.playlist.length;
+                const h = document.getElementById('header-deck-badge');
+                const p = document.getElementById('playlist-count-label');
+                if (h) h.textContent = `${count} canciones`;
+                if (p) p.textContent = `${count} total`;
+            } catch (e) {}
+        }
+
+        /* =========================================================
+           5. AUDIO PLAYER (REAL 30s PREVIEWS + GRACEFUL FALLBACK)
+           ========================================================= */
+        function setupAudioListeners() {
+            if (!audioEl) return;
+            try {
+                audioEl.addEventListener('play', () => setPlayingUI(true));
+                audioEl.addEventListener('pause', () => setPlayingUI(false));
+                audioEl.addEventListener('ended', () => setPlayingUI(false));
+                audioEl.addEventListener('timeupdate', () => {
+                    try {
+                        if (!audioEl.duration) return;
+                        const pct = Math.min(100, (audioEl.currentTime / audioEl.duration) * 100);
+                        document.getElementById('audio-progress-bar').style.width = `${pct}%`;
+                    } catch (e) {}
+                });
+                audioEl.addEventListener('error', () => {
+                    setPlayingUI(false);
+                    showAudioFallback();
+                });
+            } catch (e) {}
+        }
+
+        function fetchItunesPreviewJSONP(song) {
+            const key = normalizeKey(song.artist, song.title);
+            if (state.previewCache[key]) {
+                return Promise.resolve(state.previewCache[key]);
+            }
+
+            return new Promise((resolve) => {
+                let settled = false;
+                let script = null;
+                let timer = null;
+                const cbName = `hg_cb_${Date.now()}_${++jsonpCounter}`;
+
+                const cleanup = () => {
+                    try { clearTimeout(timer); } catch (e) {}
+                    try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                    try { if (script && script.parentNode) script.parentNode.removeChild(script); } catch (e) {}
+                };
+
+                const finish = (res) => {
+                    if (settled) return;
+                    settled = true;
+                    cleanup();
+                    state.previewCache[key] = res;
+                    resolve(res);
+                };
+
+                timer = setTimeout(() => finish({ previewUrl: '', artworkUrl: '', failed: true }), 4000);
+
+                try {
+                    window[cbName] = function(data) {
+                        let previewUrl = '';
+                        let artworkUrl = '';
+                        try {
+                            if (data && Array.isArray(data.results) && data.results.length > 0) {
+                                const hit = data.results.find(r => r && r.previewUrl) || data.results[0];
+                                previewUrl = hit.previewUrl || '';
+                                artworkUrl = hit.artworkUrl100 ? hit.artworkUrl100.replace('100x100bb', '300x300bb') : '';
+                            }
+                        } catch (e) {}
+                        finish({ previewUrl, artworkUrl, failed: !previewUrl });
+                    };
+
+                    script = document.createElement('script');
+                    script.onerror = () => finish({ previewUrl: '', artworkUrl: '', failed: true });
+                    const term = encodeURIComponent(`${song.artist} ${song.title}`);
+                    script.src = `https://itunes.apple.com/search?term=${term}&media=music&entity=song&limit=5&callback=${cbName}`;
+                    document.body.appendChild(script);
+                } catch (e) {
+                    finish({ previewUrl: '', artworkUrl: '', failed: true });
+                }
+            });
+        }
+
+        function stopAllAudio() {
+            try {
+                if (audioEl) {
+                    audioEl.pause();
+                    audioEl.currentTime = 0;
+                }
+            } catch (e) {}
+            setPlayingUI(false);
+        }
+
+        function showAudioFallback() {
+            try {
+                const notice = document.getElementById('fallback-notice');
+                const status = document.getElementById('playback-status-text');
+                const badge = document.getElementById('audio-source-badge');
+                if (notice) notice.classList.remove('hidden');
+                if (status) status.textContent = 'Usa YouTube o Spotify para escuchar';
+                if (badge) badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Enlace externo`;
+            } catch (e) {}
+        }
+
+        async function toggleAudioPlayback() {
+            if (!state.currentSong) return;
+            if (state.isPlaying) {
+                stopAllAudio();
+                return;
+            }
+
+            const song = state.currentSong;
+            const statusEl = document.getElementById('playback-status-text');
+            const badgeEl = document.getElementById('audio-source-badge');
+
+            try {
+                // Direct MP3/M4A URL added by user
+                if (song.url) {
+                    badgeEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Audio directo`;
+                    statusEl.textContent = 'Cargando audio...';
+                    audioEl.src = song.url;
+                    await audioEl.play();
+                    return;
+                }
+
+                // Official 30s preview via iTunes Search API (JSONP with 4s timeout)
+                statusEl.textContent = 'Buscando fragmento real...';
+                const result = await fetchItunesPreviewJSONP(song);
+
+                if (result && result.previewUrl) {
+                    if (result.artworkUrl) {
+                        const artEl = document.getElementById('reveal-artwork');
+                        if (artEl) artEl.src = result.artworkUrl;
+                    }
+                    badgeEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Preview 30s`;
+                    audioEl.src = result.previewUrl;
+                    await audioEl.play();
+                } else {
+                    showAudioFallback();
+                }
+            } catch (e) {
+                showAudioFallback();
+            }
+        }
+
+        function setPlayingUI(playing) {
+            state.isPlaying = playing;
+            try {
+                document.getElementById('vinyl-disc').classList.toggle('vinyl-spinning', playing);
+                document.getElementById('vinyl-disc').classList.toggle('vinyl-paused', !playing);
+                document.getElementById('equalizer').classList.toggle('eq-paused', !playing);
+                document.getElementById('icon-play').classList.toggle('hidden', playing);
+                document.getElementById('icon-pause').classList.toggle('hidden', !playing);
+                document.getElementById('play-btn-label').textContent = playing ? 'Pausar fragmento' : 'Reproducir fragmento';
+                if (playing) {
+                    document.getElementById('playback-status-text').textContent = 'Reproduciendo fragmento...';
+                }
+            } catch (e) {}
+        }
+
+        /* =========================================================
+           6. NAVIGATION & SETUP
+           ========================================================= */
+        function switchView(viewName) {
+            if (viewName === 'game' && !state.gameActive) {
+                startNewGame();
+                return;
+            }
+            ['setup', 'game', 'playlist', 'victory'].forEach(v => {
+                const el = document.getElementById('view-' + v);
+                if (el) el.classList.add('hidden');
+            });
+            const target = document.getElementById('view-' + viewName);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.toggle('text-neon-cyan', btn.dataset.nav === viewName);
+                btn.classList.toggle('text-slate-400', btn.dataset.nav !== viewName);
+            });
+
+            if (viewName !== 'game') stopAllAudio();
+        }
+
+        function selectMode(mode) {
+            state.mode = mode;
+            const tBtn = document.getElementById('mode-timeline-btn');
+            const trBtn = document.getElementById('mode-trivia-btn');
+            const tBadge = document.getElementById('badge-timeline');
+            const trBadge = document.getElementById('badge-trivia');
+
+            if (mode === 'timeline') {
+                tBtn.className = 'text-left p-4 rounded-2xl border-2 border-neon-cyan bg-neon-cyan/15 shadow-lg shadow-neon-cyan/10 transition active:scale-95';
+                trBtn.className = 'text-left p-4 rounded-2xl border-2 border-white/10 bg-white/5 transition active:scale-95';
+                tBadge.classList.remove('hidden');
+                trBadge.classList.add('hidden');
+            } else {
+                trBtn.className = 'text-left p-4 rounded-2xl border-2 border-neon-pink bg-neon-pink/15 shadow-lg shadow-neon-pink/10 transition active:scale-95';
+                tBtn.className = 'text-left p-4 rounded-2xl border-2 border-white/10 bg-white/5 transition active:scale-95';
+                trBadge.classList.remove('hidden');
+                tBadge.classList.add('hidden');
+            }
+        }
+
+        function setTargetScore(score) {
+            state.targetScore = score;
+            document.querySelectorAll('.target-opt').forEach(btn => {
+                const active = parseInt(btn.dataset.target, 10) === score;
+                btn.className = active
+                    ? 'target-opt px-2.5 py-1 rounded-lg text-xs font-bold bg-neon-purple text-white transition'
+                    : 'target-opt px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 transition';
+            });
+        }
+
+        function renderPlayersSetup() {
+            const container = document.getElementById('players-setup-list');
+            if (!container) return;
+            container.innerHTML = state.players.map((p, idx) => `
+                <div class="flex items-center gap-2 bg-black/30 rounded-2xl p-2 border border-white/10">
+                    <span class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-display font-black text-xs text-white" style="background:${p.color}">
+                        J${idx + 1}
+                    </span>
+                    <input type="text" value="${escapeHtml(p.name)}" maxlength="16"
+                        oninput="updatePlayerName(${idx}, this.value)"
+                        class="flex-1 bg-transparent text-sm font-semibold text-white focus:outline-none px-1">
+                    ${state.players.length > 2 ? `<button type="button" onclick="removePlayer(${idx})" class="text-slate-400 hover:text-rose-400 p-1.5 active:scale-90 transition">✕</button>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function updatePlayerName(idx, value) {
+            if (state.players[idx]) {
+                state.players[idx].name = String(value || '').trim() || `Jugador ${idx + 1}`;
+            }
+        }
+
+        function addPlayer() {
+            if (state.players.length >= 6) {
+                showToast('Máximo 6 jugadores', 'info');
+                return;
+            }
+            const nextIdx = state.players.length;
+            state.players.push({
+                id: Date.now(),
+                name: `Jugador ${nextIdx + 1}`,
+                color: PLAYER_COLORS[nextIdx % PLAYER_COLORS.length],
+                score: 0,
+                timeline: []
+            });
+            renderPlayersSetup();
+        }
+
+        function removePlayer(idx) {
+            if (state.players.length <= 2) return;
+            state.players.splice(idx, 1);
+            renderPlayersSetup();
+        }
+
+        function renderSetupGenreChips() {
+            const container = document.getElementById('setup-genre-chips');
+            const countLabel = document.getElementById('setup-genre-count');
+            if (!container) return;
+
+            const filteredCount = state.selectedGameGenre === 'Todas'
+                ? state.playlist.length
+                : state.playlist.filter(s => s.genre === state.selectedGameGenre).length;
+
+            if (countLabel) countLabel.textContent = `${filteredCount} canciones`;
+
+            container.innerHTML = GENRES.map(g => {
+                const count = g === 'Todas' ? state.playlist.length : state.playlist.filter(s => s.genre === g).length;
+                const active = state.selectedGameGenre === g;
+                return `<button type="button" onclick="selectGameGenre('${g}')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 ${
+                    active ? 'bg-neon-cyan/20 border-neon-cyan text-neon-cyan' : 'bg-white/5 border-white/10 text-slate-300'
+                }">${g} (${count})</button>`;
+            }).join('');
+        }
+
+        function selectGameGenre(genre) {
+            state.selectedGameGenre = genre;
+            renderSetupGenreChips();
+        }
+
+        function renderPlaylistGenreChips() {
+            const container = document.getElementById('playlist-genre-chips');
+            if (!container) return;
+            container.innerHTML = GENRES.map(g => {
+                const active = state.playlistFilterGenre === g;
+                return `<button type="button" onclick="setPlaylistFilterGenre('${g}')" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition active:scale-95 ${
+                    active ? 'bg-neon-pink/25 border-neon-pink text-pink-200' : 'bg-white/5 border-white/10 text-slate-400'
+                }">${g}</button>`;
+            }).join('');
+        }
+
+        function setPlaylistFilterGenre(genre) {
+            state.playlistFilterGenre = genre;
+            renderPlaylistGenreChips();
+            renderPlaylist();
+        }
+
+        function setPlaylistSearch(val) {
+            state.playlistSearchQuery = String(val || '').trim().toLowerCase();
+            renderPlaylist();
+        }
+
+        /* =========================================================
+           7. CORE GAME ENGINE (NON-REPEATING FISHER-YATES DECK)
+           ========================================================= */
+        function startNewGame() {
+            state.playlist = deduplicateTracks(state.playlist);
+            const activePool = state.selectedGameGenre === 'Todas'
+                ? state.playlist
+                : state.playlist.filter(s => s.genre === state.selectedGameGenre);
+
+            const minNeeded = state.mode === 'timeline' ? state.players.length + 2 : 4;
+            if (activePool.length < minNeeded) {
+                showToast(`Necesitas al menos ${minNeeded} canciones en esta categoría`, 'error');
+                return;
+            }
+
+            state.usedTrackKeys = new Set();
+            state.remainingDeck = fisherYatesShuffle(activePool);
+            state.totalDeckSize = state.remainingDeck.length;
+            state.currentPlayerIdx = 0;
+            state.roundCount = 0;
+            state.gameActive = true;
+
+            state.players.forEach(p => {
+                p.score = 0;
+                p.timeline = [];
+                if (state.mode === 'timeline') {
+                    const anchor = drawNextUniqueTrack();
+                    if (anchor) p.timeline.push(anchor);
+                }
+            });
+
+            switchView('game');
+            loadNextRound();
+        }
+
+        function drawNextUniqueTrack() {
+            while (state.remainingDeck.length > 0) {
+                const candidate = state.remainingDeck.pop();
+                const key = normalizeKey(candidate.artist, candidate.title);
+                if (!state.usedTrackKeys.has(key)) {
+                    state.usedTrackKeys.add(key);
+                    return candidate;
+                }
+            }
+            return null;
+        }
+
+        function updateRemainingDeckBadge() {
+            const badge = document.getElementById('remaining-deck-badge');
+            if (badge) {
+                badge.textContent = `Mazo restante: ${state.remainingDeck.length} / ${state.totalDeckSize}`;
+            }
+        }
+
+        function loadNextRound() {
+            stopAllAudio();
+            const song = drawNextUniqueTrack();
+            if (!song) {
+                endGame(true);
+                return;
+            }
+
+            state.currentSong = song;
+            state.roundAnswered = false;
+            state.roundCount++;
+
+            // Reset UI
+            document.getElementById('reveal-card').classList.add('hidden');
+            document.getElementById('mystery-card').classList.remove('hidden');
+            document.getElementById('fallback-notice').classList.add('hidden');
+            document.getElementById('audio-progress-bar').style.width = '0%';
+            document.getElementById('playback-status-text').textContent = 'Listo para escuchar';
+            document.getElementById('round-counter-text').textContent = `Ronda #${state.roundCount}`;
+            document.getElementById('reveal-artwork').classList.add('hidden');
+            document.getElementById('reveal-artwork').src = '';
+
+            // Audio source badge
+            const badgeEl = document.getElementById('audio-source-badge');
+            badgeEl.innerHTML = song.url
+                ? `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Audio directo`
+                : `<span class="w-1.5 h-1.5 rounded-full bg-neon-cyan"></span> Preview 30s`;
+
+            // Discreet search links (never expose song text on card)
+            const query = encodeURIComponent(`${song.artist} ${song.title}`);
+            document.getElementById('open-youtube-link').href = `https://www.youtube.com/results?search_query=${query}`;
+            document.getElementById('open-spotify-link').href = `https://open.spotify.com/search/${query}`;
+
+            // Turn Banner
+            const player = state.players[state.currentPlayerIdx];
+            const avatar = document.getElementById('turn-avatar');
+            avatar.style.background = player.color;
+            avatar.textContent = player.name.slice(0, 2).toUpperCase();
+            document.getElementById('turn-player-name').textContent = player.name;
+            document.getElementById('turn-mode-label').textContent = state.mode === 'timeline' ? 'Línea de Tiempo' : 'Trivia Musical';
+            document.getElementById('turn-player-score').textContent = player.score;
+            document.getElementById('turn-target-goal').textContent = `/${state.targetScore}`;
+
+            // Toggle mode panels
+            const timelinePanel = document.getElementById('timeline-panel');
+            const triviaPanel = document.getElementById('trivia-panel');
+
+            if (state.mode === 'timeline') {
+                timelinePanel.classList.remove('hidden');
+                triviaPanel.classList.add('hidden');
+                renderTimelineSlots(player);
+            } else {
+                timelinePanel.classList.add('hidden');
+                triviaPanel.classList.remove('hidden');
+                buildTriviaQuestion(song);
+            }
+
+            updateRemainingDeckBadge();
+            renderMiniScoreboard();
+        }
+
+        function onYearSliderInput(val) {
+            const el = document.getElementById('guess-year-display');
+            if (el) el.textContent = val;
+        }
+
+        /* =========================================================
+           8. MODE A: LÍNEA DE TIEMPO (HITSTER)
+           ========================================================= */
+        function renderTimelineSlots(player) {
+            const container = document.getElementById('timeline-slots-container');
+            const badge = document.getElementById('timeline-count-badge');
+            const sorted = [...player.timeline].sort((a, b) => a.year - b.year);
+            player.timeline = sorted;
+
+            badge.textContent = `${sorted.length} ${sorted.length === 1 ? 'carta' : 'cartas'}`;
+
+            let html = '';
+            const firstLabel = sorted.length > 0 ? `+ Antes de ${sorted[0].year}` : '+ Colocar aquí';
+            html += `<button type="button" onclick="placeInTimeline(0)" class="tl-slot w-full py-3 px-3 rounded-xl border border-dashed border-neon-cyan/60 bg-neon-cyan/10 hover:bg-neon-cyan/20 text-xs font-extrabold text-neon-cyan transition active:scale-[0.98]">${firstLabel}</button>`;
+
+            for (let i = 0; i < sorted.length; i++) {
+                const s = sorted[i];
+                html += `
+                    <div class="flex items-center gap-3 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5">
+                        <div class="font-display font-black text-base text-neon-pink w-12 shrink-0">${s.year}</div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-bold text-white truncate">${escapeHtml(s.title)}</div>
+                            <div class="text-[10px] text-slate-400 truncate">${escapeHtml(s.artist)}</div>
+                        </div>
+                    </div>
+                `;
+
+                if (i < sorted.length - 1) {
+                    const next = sorted[i + 1];
+                    const midLabel = s.year === next.year
+                        ? `+ Igual que ${s.year}`
+                        : `+ Entre ${s.year} y ${next.year}`;
+                    html += `<button type="button" onclick="placeInTimeline(${i + 1})" class="tl-slot w-full py-3 px-3 rounded-xl border border-dashed border-neon-cyan/60 bg-neon-cyan/10 hover:bg-neon-cyan/20 text-xs font-extrabold text-neon-cyan transition active:scale-[0.98]">${midLabel}</button>`;
+                } else {
+                    html += `<button type="button" onclick="placeInTimeline(${i + 1})" class="tl-slot w-full py-3 px-3 rounded-xl border border-dashed border-neon-cyan/60 bg-neon-cyan/10 hover:bg-neon-cyan/20 text-xs font-extrabold text-neon-cyan transition active:scale-[0.98]">+ Después de ${s.year}</button>`;
+                }
+            }
+
+            container.innerHTML = html;
+        }
+
+        function placeInTimeline(slotIndex) {
+            if (state.roundAnswered || !state.currentSong) return;
+            state.roundAnswered = true;
+
+            const player = state.players[state.currentPlayerIdx];
+            const sorted = [...player.timeline].sort((a, b) => a.year - b.year);
+            const song = state.currentSong;
+            const actualYear = song.year;
+            const guessedYear = parseInt(document.getElementById('guess-year-slider').value, 10) || 1995;
+
+            const lowerOk = slotIndex === 0 || actualYear >= sorted[slotIndex - 1].year;
+            const upperOk = slotIndex === sorted.length || actualYear <= sorted[slotIndex].year;
+            const isCorrect = lowerOk && upperOk;
+            const exactMatch = guessedYear === actualYear;
+
+            let titleText = '';
+            let noteText = '';
+            let bannerClass = '';
+
+            if (isCorrect) {
+                player.timeline.push(song);
+                player.timeline.sort((a, b) => a.year - b.year);
+                player.score += 1;
+                fireConfetti();
+                titleText = exactMatch ? '¡Acertaste + Año Exacto!' : '¡Correcto! +1 punto';
+                noteText = exactMatch
+                    ? `¡Clavaste el año exacto (${actualYear})!`
+                    : `Encaja perfecto en tu línea de tiempo (estimaste ${guessedYear}).`;
+                bannerClass = 'w-full py-2 px-3 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-emerald-500/25 text-emerald-200 border border-emerald-400/50';
+            } else {
+                titleText = 'Posición incorrecta';
+                noteText = `Esta canción es de ${actualYear} (estimaste ${guessedYear}).`;
+                bannerClass = 'w-full py-2 px-3 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-rose-500/25 text-rose-200 border border-rose-400/50';
+            }
+
+            document.getElementById('timeline-panel').classList.add('hidden');
+            showRevealCard(song, titleText, noteText, bannerClass);
+            renderMiniScoreboard();
+        }
+
+        /* =========================================================
+           9. MODE B: TRIVIA MUSICAL (4 OPTIONS)
+           ========================================================= */
+        function buildTriviaQuestion(song) {
+            const types = ['artist', 'year', 'genre'];
+            const qType = types[Math.floor(Math.random() * types.length)];
+            const qTextEl = document.getElementById('trivia-question-text');
+            const badge = document.getElementById('trivia-feedback-badge');
+            const nextBtn = document.getElementById('trivia-next-btn');
+
+            badge.textContent = 'Elige una opción';
+            badge.className = 'text-[11px] font-bold text-slate-400';
+            nextBtn.classList.add('hidden');
+
+            let correct = '';
+            let distractors = [];
+
+            if (qType === 'artist') {
+                qTextEl.textContent = '¿Quién canta esta canción?';
+                correct = song.artist;
+                const pool = [...new Set(state.playlist.map(s => s.artist).filter(a => a !== correct))];
+                distractors = fisherYatesShuffle(pool).slice(0, 3);
+            } else if (qType === 'year') {
+                qTextEl.textContent = '¿En qué año se lanzó esta canción?';
+                correct = String(song.year);
+                const pool = [...new Set(state.playlist.map(s => String(s.year)).filter(y => y !== correct))];
+                distractors = fisherYatesShuffle(pool).slice(0, 3);
+            } else {
+                qTextEl.textContent = '¿A qué género pertenece esta canción?';
+                correct = song.genre;
+                const pool = GENRES.filter(g => g !== 'Todas' && g !== correct);
+                distractors = fisherYatesShuffle(pool).slice(0, 3);
+            }
+
+            state.triviaCorrectValue = correct;
+            const options = fisherYatesShuffle([correct, ...distractors]);
+
+            document.getElementById('trivia-options-grid').innerHTML = options.map((opt, idx) => `
+                <button type="button" data-option="${escapeHtml(opt)}" onclick="submitTriviaAnswer(this)"
+                    class="trivia-opt w-full text-left px-4 py-3.5 rounded-2xl bg-white/5 border border-white/15 text-sm font-bold text-white hover:bg-white/10 active:scale-[0.98] transition flex items-center gap-3">
+                    <span class="w-7 h-7 rounded-lg bg-white/10 text-neon-cyan flex items-center justify-center font-display font-black text-xs shrink-0">
+                        ${['A', 'B', 'C', 'D'][idx]}
+                    </span>
+                    <span class="truncate">${escapeHtml(opt)}</span>
+                </button>
+            `).join('');
+        }
+
+        function submitTriviaAnswer(btn) {
+            if (state.roundAnswered) return;
+            state.roundAnswered = true;
+
+            const chosen = btn.dataset.option;
+            const isCorrect = chosen === state.triviaCorrectValue;
+            const player = state.players[state.currentPlayerIdx];
+            const badge = document.getElementById('trivia-feedback-badge');
+            const nextBtn = document.getElementById('trivia-next-btn');
+
+            document.querySelectorAll('.trivia-opt').forEach(b => {
+                b.disabled = true;
+                if (b.dataset.option === state.triviaCorrectValue) {
+                    b.className = 'trivia-opt w-full text-left px-4 py-3.5 rounded-2xl bg-emerald-500/25 border-2 border-emerald-400 text-sm font-extrabold text-emerald-100 flex items-center gap-3';
+                } else if (b === btn && !isCorrect) {
+                    b.className = 'trivia-opt w-full text-left px-4 py-3.5 rounded-2xl bg-rose-500/25 border-2 border-rose-400 text-sm font-extrabold text-rose-100 flex items-center gap-3';
+                } else {
+                    b.classList.add('opacity-40');
+                }
+            });
+
+            if (isCorrect) {
+                player.score += 1;
+                fireConfetti();
+                badge.textContent = '¡Correcto! +1 punto';
+                badge.className = 'text-[11px] font-extrabold text-emerald-300';
+            } else {
+                badge.textContent = `Era: ${state.triviaCorrectValue}`;
+                badge.className = 'text-[11px] font-extrabold text-rose-300';
+            }
+
+            nextBtn.classList.remove('hidden');
+            renderMiniScoreboard();
+        }
+
+        /* =========================================================
+           10. REVEAL, ADVANCE TURN & VICTORY
+           ========================================================= */
+        function showRevealCard(song, statusText, detailNote, bannerClass) {
+            const banner = document.getElementById('reveal-status-banner');
+            banner.textContent = statusText;
+            banner.className = bannerClass;
+
+            document.getElementById('reveal-year').textContent = song.year;
+            document.getElementById('reveal-title').textContent = song.title;
+            document.getElementById('reveal-artist').textContent = song.artist;
+            document.getElementById('reveal-genre').textContent = song.genre;
+            document.getElementById('reveal-detail-note').textContent = detailNote;
+
+            const artEl = document.getElementById('reveal-artwork');
+            if (artEl.src && artEl.src.startsWith('http')) {
+                artEl.classList.remove('hidden');
+            } else {
+                artEl.classList.add('hidden');
+            }
+
+            document.getElementById('reveal-card').classList.remove('hidden');
+        }
+
+        function advanceTurn() {
+            const player = state.players[state.currentPlayerIdx];
+            if (player.score >= state.targetScore) {
+                endGame(false);
+                return;
+            }
+            if (state.remainingDeck.length === 0) {
+                endGame(true);
+                return;
+            }
+            state.currentPlayerIdx = (state.currentPlayerIdx + 1) % state.players.length;
+            loadNextRound();
+        }
+
+        function renderMiniScoreboard() {
+            const container = document.getElementById('mini-scoreboard');
+            if (!container) return;
+            container.innerHTML = state.players.map((p, idx) => {
+                const active = idx === state.currentPlayerIdx;
+                return `
+                    <div class="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-xl border transition ${
+                        active ? 'bg-white/15 border-neon-cyan/60' : 'bg-black/25 border-white/10 opacity-75'
+                    }">
+                        <span class="w-2.5 h-2.5 rounded-full" style="background:${p.color}"></span>
+                        <span class="text-xs font-semibold text-white max-w-[85px] truncate">${escapeHtml(p.name)}</span>
+                        <span class="font-display font-black text-xs text-neon-cyan">${p.score}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function endGame(deckExhausted) {
+            stopAllAudio();
+            state.gameActive = false;
+            fireConfetti();
+
+            const maxScore = Math.max(...state.players.map(p => p.score));
+            const winners = state.players.filter(p => p.score === maxScore);
+            const isTie = winners.length > 1;
+            const winnerNames = winners.map(w => w.name).join(' y ');
+
+            document.getElementById('victory-kicker').textContent = deckExhausted ? '¡Se agotó el mazo!' : '¡Tenemos un ganador!';
+            document.getElementById('winner-name').textContent = isTie ? `¡Empate! ${winnerNames}` : winnerNames;
+            document.getElementById('winner-subtitle').textContent = deckExhausted
+                ? `No quedaron más canciones únicas. Mayor puntaje: ${maxScore}.`
+                : `Alcanzó la meta de ${state.targetScore} puntos.`;
+
+            const ranked = [...state.players].sort((a, b) => b.score - a.score);
+            document.getElementById('victory-standings').innerHTML = ranked.map((p, i) => `
+                <div class="glass rounded-xl p-3 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <span class="font-display font-black text-sm text-slate-400 w-6">#${i + 1}</span>
+                        <span class="w-3 h-3 rounded-full" style="background:${p.color}"></span>
+                        <span class="font-bold text-sm text-white">${escapeHtml(p.name)}</span>
+                    </div>
+                    <span class="font-display font-black text-neon-cyan">${p.score} pts</span>
+                </div>
+            `).join('');
+
+            switchView('victory');
+        }
+
+        /* =========================================================
+           11. PLAYLIST MANAGEMENT
+           ========================================================= */
+        function handleAddSong(e) {
+            e.preventDefault();
+            try {
+                const title = document.getElementById('input-title').value.trim();
+                const artist = document.getElementById('input-artist').value.trim();
+                const year = parseInt(document.getElementById('input-year').value, 10);
+                const genre = document.getElementById('input-genre').value || 'Pop Latino';
+                const url = document.getElementById('input-url').value.trim();
+
+                if (!title || !artist || !year) {
+                    showToast('Completa título, artista y año', 'error');
+                    return;
+                }
+
+                const key = normalizeKey(artist, title);
+                if (state.playlist.some(s => normalizeKey(s.artist, s.title) === key)) {
+                    showToast('Esa canción ya existe en el catálogo', 'info');
+                    return;
+                }
+
+                state.playlist.unshift({ id: `c_${Date.now()}`, title, artist, year, genre, url });
+                savePlaylist();
+                renderSetupGenreChips();
+                renderPlaylist();
+                document.getElementById('add-song-form').reset();
+                showToast(`"${title}" añadida`, 'success');
+            } catch (err) {
+                showToast('No se pudo agregar la canción', 'error');
+            }
+        }
+
+        function deleteSong(id) {
+            state.playlist = state.playlist.filter(s => s.id !== id);
+            savePlaylist();
+            renderSetupGenreChips();
+            renderPlaylist();
+        }
+
+        function renderPlaylist() {
+            const container = document.getElementById('playlist-list');
+            const label = document.getElementById('playlist-count-label');
+            if (!container) return;
+
+            let filtered = state.playlist;
+            if (state.playlistFilterGenre !== 'Todas') {
+                filtered = filtered.filter(s => s.genre === state.playlistFilterGenre);
+            }
+            if (state.playlistSearchQuery) {
+                const q = state.playlistSearchQuery;
+                filtered = filtered.filter(s =>
+                    s.title.toLowerCase().includes(q) ||
+                    s.artist.toLowerCase().includes(q) ||
+                    String(s.year).includes(q)
+                );
+            }
+
+            if (label) {
+                label.textContent = filtered.length === state.playlist.length
+                    ? `${state.playlist.length} total`
+                    : `${filtered.length} de ${state.playlist.length}`;
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="glass rounded-2xl p-6 text-center text-xs text-slate-400">Sin resultados para ese filtro.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(s => `
+                <div class="glass rounded-2xl p-3 flex items-center justify-between gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-[10px] font-black text-neon-cyan shrink-0">
+                        ${s.url ? 'MP3' : 'HIT'}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="font-display font-bold text-sm text-white truncate">${escapeHtml(s.title)}</div>
+                        <p class="text-[11px] text-slate-400 truncate">${escapeHtml(s.artist)} • <strong class="text-slate-200">${s.year}</strong> • <span class="text-neon-cyan">${escapeHtml(s.genre)}</span></p>
+                    </div>
+                    <button type="button" onclick="deleteSong('${escapeHtml(s.id)}')" class="p-2 rounded-xl text-slate-400 hover:text-rose-400 active:scale-90 transition">✕</button>
+                </div>
+            `).join('');
+        }
+
+        /* =========================================================
+           12. CONFETTI & TOASTS
+           ========================================================= */
+        function fireConfetti() {
+            try {
+                if (typeof confetti === 'function') {
+                    confetti({
+                        particleCount: 70,
+                        spread: 70,
+                        origin: { y: 0.6 },
+                        colors: ['#ff2e93', '#00f5d4', '#9d4edd', '#ffffff']
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function showToast(msg, type = 'info') {
+            try {
+                const container = document.getElementById('toast-container');
+                if (!container) return;
+                const toast = document.createElement('div');
+                const styles = type === 'success'
+                    ? 'border-emerald-400/50 bg-emerald-950/90 text-emerald-100'
+                    : type === 'error'
+                    ? 'border-rose-400/50 bg-rose-950/90 text-rose-100'
+                    : 'border-neon-cyan/50 bg-[#121222]/95 text-white';
+                toast.className = `px-4 py-2.5 rounded-2xl border backdrop-blur-md text-xs font-semibold shadow-xl text-center transition-all duration-300 ${styles}`;
+                toast.textContent = msg;
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    setTimeout(() => toast.remove(), 280);
+                }, 2500);
+            } catch (e) {}
+        }
+    </script>
+</body>
+</html>
